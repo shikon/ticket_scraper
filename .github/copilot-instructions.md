@@ -5,9 +5,9 @@ Daily ITA Matrix (`matrix.itasoftware.com`) airplane ticket price tracker with G
 ## Repository Layout
 
 - `scraper/` — Python 3.10+ package. **Keep core modules stdlib-only**; only `scraper/browser.py` lazy-imports `playwright`.
-  - `itamatrix.py`: Parse any ITA Matrix URL, handle URL-encoded/unpadded/URL-safe Base64 JSON, strip ephemeral `"solution"` session state, and emit a durable `https://matrix.itasoftware.com/flights?search=...` (or `/calendar?search=...`) URL.
+  - `itamatrix.py`: Parse any ITA Matrix URL, handle URL-encoded/unpadded/URL-safe Base64 JSON, strip ephemeral `"solution"` session state, and emit a durable `https://matrix.itasoftware.com/search?search=...` URL (since `/flights` and `/calendar` require an active `solution`).
   - `parser.py`: Parse Google Batch `multipart/mixed` and plain JSON responses from `content-alkalimatrix-pa.googleapis.com` for `solutionList.solutions`, parse currency/price strings, provide DOM row fallback parsing, and detect CAPTCHA/block pages.
-  - `browser.py`: Playwright headless Chromium scraper (network interception first, DOM fallback second; auto-detects system Chromium on ARM Linux).
+  - `browser.py`: Playwright headless Chromium scraper (submits the pre-filled `/search` form once hydrated, network interception first, DOM fallback second, debug artifacts on failure; auto-detects system Chromium on ARM Linux).
   - `storage.py`: Atomic JSON storage (`indent=2`, trailing newline) for `data/routes.json`, `data/prices/<route_id>.json`, and `data/status.json`.
   - `cli.py` / `__main__.py`: CLI subcommands (`add`, `list`, `remove`, `toggle`, `run`, `build-site`, `serve`).
 - `data/` — Tracked routes, per-route daily price history JSON, and `status.json`.

@@ -50,7 +50,7 @@ class TestItaMatrixUrlParsing(unittest.TestCase):
         self.assertTrue(parsed.had_solution)
         self.assertFalse(parsed.is_calendar)
         self.assertNotIn("solution", parsed.raw_search)
-        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/flights?search="))
+        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/search?search="))
         self.assertEqual(parsed.slices[0]["origin"], ["RMQ"])
         self.assertEqual(parsed.slices[0]["dest"], ["TFU"])
         self.assertEqual(parsed.slices[0]["departure_date"], "2027-03-31")
@@ -106,7 +106,7 @@ class TestItaMatrixUrlParsing(unittest.TestCase):
         parsed = parse_itamatrix_url(url)
 
         self.assertTrue(parsed.is_calendar)
-        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/calendar?search="))
+        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/search?search="))
         self.assertTrue(parsed.default_id.endswith("-cal"))
 
     def test_multi_city_url(self) -> None:

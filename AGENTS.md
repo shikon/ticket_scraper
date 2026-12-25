@@ -9,9 +9,9 @@ This repository tracks airplane ticket prices daily from ITA Matrix (`matrix.ita
 ## Architecture & Key Paths
 
 - `scraper/` — Python 3.10+ package. **Core modules use stdlib only** so CLI management, URL parsing, storage, site builds, and tests work with zero installs. Only `scraper/browser.py` lazy-imports `playwright`.
-  - `scraper/itamatrix.py` — Decodes any ITA Matrix URL (`/itinerary`, `/flights`, `/calendar`, `/search`), strips the ephemeral `"solution"` object (`sessionId`, `solutionSetId`, `solutionSelection`), preserves all search criteria verbatim, and re-encodes a durable URL.
+  - `scraper/itamatrix.py` — Decodes any ITA Matrix URL (`/itinerary`, `/flights`, `/calendar`, `/search`), strips the ephemeral `"solution"` object (`sessionId`, `solutionSetId`, `solutionSelection`), preserves all search criteria verbatim, and re-encodes a durable `/search?search=...` URL.
   - `scraper/parser.py` — Parses `content-alkalimatrix-pa.googleapis.com` responses (both plain JSON and `multipart/mixed` Google Batch envelopes), normalizes `solutionList.solutions`, parses formatted prices/currencies, falls back to DOM row text parsing, and detects CAPTCHA / unusual-traffic walls.
-  - `scraper/browser.py` — Headless Chromium runner via Playwright. Primary capture uses network interception; DOM rows are fallback only. Auto-detects system Chromium on Linux ARM (`SCRAPER_BROWSER_EXECUTABLE`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`, `/usr/bin/google-chrome`).
+  - `scraper/browser.py` — Headless Chromium runner via Playwright. Opens `/search?search=...`, dismisses cookie consent if shown, clicks `Search` once hydrated, and captures network responses (DOM rows are fallback only). Writes screenshots/HTML/network metadata to `--debug-dir` on timeout or block. Auto-detects system Chromium on Linux ARM (`SCRAPER_BROWSER_EXECUTABLE`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`, `/usr/bin/google-chrome`).
   - `scraper/storage.py` — Atomic JSON read/write (`os.replace`) for `data/routes.json`, `data/prices/<route_id>.json`, and `data/status.json`.
   - `scraper/cli.py` & `scraper/__main__.py` — CLI entrypoints (`add`, `list`, `remove`, `toggle`, `run`, `build-site`, `serve`).
 - `data/` — Committed JSON state:
@@ -29,7 +29,7 @@ This repository tracks airplane ticket prices daily from ITA Matrix (`matrix.ita
 ## Data Schema Rules
 
 - Always write JSON via `scraper/storage.py` atomic helpers with `indent=2`, UTF-8 encoding, and a trailing newline.
-- `data/routes.json` route objects must preserve `raw_search` (minus `"solution"`), durable `search_url` (`/flights?search=...` or `/calendar?search=...`), normalized `slices`, `trip_type`, `cabin`, `adults`, `stops`, `extra_stops`, and `enabled`.
+- `data/routes.json` route objects must preserve `raw_search` (minus `"solution"`), durable `search_url` (`/search?search=...`), normalized `slices`, `trip_type`, `cabin`, `adults`, `stops`, `extra_stops`, and `enabled`.
 - Price history entries in `data/prices/<route_id>.json` are keyed logically by UTC `date` (`YYYY-MM-DD`). If today already has an `"ok"` entry, do not overwrite it unless `--force` is passed. Failed/blocked entries may be replaced by a later `"ok"` run (e.g., from the Raspberry Pi fallback).
 
 ## Critical Constraints

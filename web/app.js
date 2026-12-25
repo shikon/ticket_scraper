@@ -598,10 +598,6 @@
       if (k !== "solution") cleanPayload[k] = v;
     }
 
-    const isCalendar = cleanPayload.slices.some(
-      (s) => s && s.dates && String(s.dates.searchDateType || "").toLowerCase() === "calendar"
-    );
-
     const compact = JSON.stringify(cleanPayload);
     const utf8Bytes = new TextEncoder().encode(compact);
     let binaryStr = "";
@@ -609,8 +605,7 @@
       binaryStr += String.fromCharCode(b);
     });
     const cleanB64 = encodeURIComponent(btoa(binaryStr));
-    const targetPath = isCalendar ? "/calendar" : "/flights";
-    const cleanUrl = `https://matrix.itasoftware.com${targetPath}?search=${cleanB64}`;
+    const cleanUrl = `https://matrix.itasoftware.com/search?search=${cleanB64}`;
 
     const first = cleanPayload.slices[0];
     const origin = (first.origin || []).join("/");

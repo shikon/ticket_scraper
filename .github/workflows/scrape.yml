@@ -29,10 +29,10 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -47,7 +47,7 @@ jobs:
           ROUTE_ID: ${{ inputs.route_id }}
           FORCE_SCRAPE: ${{ inputs.force }}
         run: |
-          args=(--source github-actions --delay 6 --timeout 60)
+          args=(--source github-actions --delay 6 --timeout 90 --debug-dir debug_artifacts)
           if [ -n "$ROUTE_ID" ]; then
             args+=(--route "$ROUTE_ID")
           fi
@@ -55,6 +55,15 @@ jobs:
             args+=(--force)
           fi
           python -m scraper run "${args[@]}"
+
+      - name: Upload debug artifacts on failure
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scrape-debug-artifacts
+          path: debug_artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Commit and push updated prices
         run: |

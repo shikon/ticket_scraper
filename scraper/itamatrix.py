@@ -289,7 +289,7 @@ def parse_itamatrix_url(url: str) -> ParsedRoute:
     except (TypeError, ValueError):
         adults = 1
 
-    target_path = "/calendar" if is_calendar else "/flights"
+    target_path = "/search"
     encoded_search = _encode_search_payload(clean_payload)
     search_url = f"https://matrix.itasoftware.com{target_path}?search={encoded_search}"
 

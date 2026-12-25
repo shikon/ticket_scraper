@@ -38,10 +38,10 @@ jobs:
       issues: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -108,7 +108,7 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
           playwright install --with-deps chromium
-          python -m scraper run --source github-actions --route "$ROUTE_ID" --timeout 60 || true
+          python -m scraper run --source github-actions --route "$ROUTE_ID" --timeout 90 || true
 
       - name: Commit and push new route data
         env:
@@ -127,7 +127,7 @@ jobs:
 
       - name: Comment and close issue
         if: github.event_name == 'issues'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           ROUTE_ID: ${{ steps.add.outputs.route_id }}
         with:

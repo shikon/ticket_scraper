@@ -19,7 +19,7 @@ class TestRepoAndWorkflows(unittest.TestCase):
         route = doc["routes"][0]
         self.assertEqual(route["id"], "rmq-tfu-2027-03-31")
         self.assertNotIn("solution", route["raw_search"])
-        self.assertTrue(route["search_url"].startswith("https://matrix.itasoftware.com/flights?search="))
+        self.assertTrue(route["search_url"].startswith("https://matrix.itasoftware.com/search?search="))
         self.assertTrue((REPO_ROOT / "data" / "prices" / "rmq-tfu-2027-03-31.json").is_file())
         self.assertTrue((REPO_ROOT / "data" / "status.json").is_file())
 
@@ -54,15 +54,43 @@ class TestRepoAndWorkflows(unittest.TestCase):
             self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing expected file: {rel}")
 
         scrape_yml = (REPO_ROOT / ".github" / "workflows" / "scrape.yml").read_text(encoding="utf-8")
-        self.assertIn("workflow_call", (REPO_ROOT / ".github" / "workflows" / "deploy-pages.yml").read_text(encoding="utf-8"))
-        self.assertIn("uses: ./.github/workflows/deploy-pages.yml", scrape_yml)
-
+        deploy_yml = (REPO_ROOT / ".github" / "workflows" / "deploy-pages.yml").read_text(encoding="utf-8")
         add_route_yml = (REPO_ROOT / ".github" / "workflows" / "add-route.yml").read_text(encoding="utf-8")
+
+        self.assertIn("workflow_call", deploy_yml)
+        self.assertIn("uses: ./.github/workflows/deploy-pages.yml", scrape_yml)
+        self.assertIn("uses: actions/upload-artifact@v7", scrape_yml)
+
         self.assertIn("OWNER", add_route_yml)
         self.assertIn("COLLABORATOR", add_route_yml)
         # Ensure untrusted issue body is passed via env, not interpolated in shell commands.
         self.assertIn("ISSUE_BODY: ${{ github.event.issue.body }}", add_route_yml)
         self.assertIn("uses: ./.github/workflows/deploy-pages.yml", add_route_yml)
+
+        # Ensure all workflows use Node.js 24-compatible major action versions.
+        self.assertIn("uses: actions/checkout@v6", deploy_yml)
+        self.assertIn("uses: actions/setup-python@v6", deploy_yml)
+        self.assertIn("uses: actions/configure-pages@v6", deploy_yml)
+        self.assertIn("uses: actions/upload-pages-artifact@v5", deploy_yml)
+        self.assertIn("uses: actions/deploy-pages@v5", deploy_yml)
+
+        self.assertIn("uses: actions/checkout@v6", scrape_yml)
+        self.assertIn("uses: actions/setup-python@v6", scrape_yml)
+
+        self.assertIn("uses: actions/checkout@v6", add_route_yml)
+        self.assertIn("uses: actions/setup-python@v6", add_route_yml)
+        self.assertIn("uses: actions/github-script@v8", add_route_yml)
+
+        all_yml = "\n".join((scrape_yml, deploy_yml, add_route_yml))
+        for deprecated in (
+            "actions/checkout@v4",
+            "actions/setup-python@v5",
+            "actions/configure-pages@v5",
+            "actions/upload-pages-artifact@v3",
+            "actions/deploy-pages@v4",
+            "actions/github-script@v7",
+        ):
+            self.assertNotIn(deprecated, all_yml)
 
 
 if __name__ == "__main__":

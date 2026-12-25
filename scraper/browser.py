@@ -65,7 +65,62 @@ def _is_candidate_response(url: str) -> bool:
     )
 
 
-def _save_debug_artifacts(page: Any, debug_dir: Path | None, route_id: str) -> None:
+def _dismiss_consent_if_present(page: Any) -> bool:
+    """Click common Google cookie/consent buttons if displayed."""
+    for label in ("Accept all", "Reject all", "I agree"):
+        try:
+            btn = page.get_by_role("button", name=label, exact=True)
+            if btn.count() > 0 and btn.first.is_visible(timeout=500):
+                btn.first.click(timeout=2000)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def _find_enabled_search_button(page: Any) -> Any | None:
+    """Return the visible, enabled Search button when on the ITA Matrix /search form."""
+    try:
+        current_url = (page.url or "").lower()
+    except Exception:
+        current_url = ""
+
+    if "/search" not in current_url:
+        return None
+
+    locators = [
+        page.get_by_role("button", name="Search", exact=True),
+        page.locator('button[type="submit"]'),
+    ]
+    for locator in locators:
+        try:
+            if locator.count() > 0:
+                first = locator.first
+                if first.is_visible(timeout=500) and first.is_enabled(timeout=500):
+                    return first
+        except Exception:
+            continue
+    return None
+
+
+def _click_search_if_on_form(page: Any) -> bool:
+    """Submit the pre-filled /search form once the Search button is visible and enabled."""
+    btn = _find_enabled_search_button(page)
+    if btn is None:
+        return False
+    try:
+        btn.click(timeout=5000)
+        return True
+    except Exception:
+        return False
+
+
+def _save_debug_artifacts(
+    page: Any,
+    debug_dir: Path | None,
+    route_id: str,
+    extra_info: dict[str, Any] | None = None,
+) -> None:
     if debug_dir is None:
         return
     try:
@@ -73,6 +128,28 @@ def _save_debug_artifacts(page: Any, debug_dir: Path | None, route_id: str) -> N
         page.screenshot(path=str(debug_dir / f"debug_{route_id}.png"), full_page=True)
         (debug_dir / f"debug_{route_id}.html").write_text(
             page.content(), encoding="utf-8"
+        )
+        info = extra_info or {}
+        try:
+            final_url = page.url
+        except Exception:
+            final_url = ""
+        try:
+            title = page.title()
+        except Exception:
+            title = ""
+        lines = [
+            f"route_id: {route_id}",
+            f"final_url: {final_url}",
+            f"title: {title}",
+            f"search_submitted: {info.get('search_submitted', False)}",
+            f"captured_payloads: {info.get('captured_payloads', 0)}",
+            "network_log:",
+        ]
+        for entry in info.get("network_log", []):
+            lines.append(f"  - {entry}")
+        (debug_dir / f"debug_{route_id}_meta.txt").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
         )
     except Exception:
         pass
@@ -107,6 +184,7 @@ def _scrape_once(
         launch_args.append("--no-sandbox")
 
     captured_payloads: list[str] = []
+    network_log: list[str] = []
 
     with sync_playwright() as p:
         launch_kwargs: dict[str, Any] = {
@@ -129,27 +207,46 @@ def _scrape_once(
                 try:
                     if not _is_candidate_response(response.url):
                         return
-                    if response.status >= 400:
-                        return
                     content_type = (response.headers.get("content-type") or "").lower()
-                    if (
+                    body_len = 0
+                    text = ""
+                    if response.status < 400 and (
                         "json" in content_type
                         or "multipart/mixed" in content_type
                         or "text/plain" in content_type
                         or "alkalimatrix" in response.url.lower()
                     ):
                         text = response.text()
-                        if text and "solutionList" in text:
+                        body_len = len(text)
+                        if text and any(
+                            marker in text
+                            for marker in ("solutionList", '"solutions"', '"calendar"')
+                        ):
                             captured_payloads.append(text)
-                except Exception:
+                    network_log.append(
+                        f"{response.status} [{content_type or 'unknown'}] len={body_len} {response.url}"
+                    )
+                except Exception as exc:
+                    network_log.append(f"ERR ({exc}) {getattr(response, 'url', '')}")
                     return
 
             page.on("response", on_response)
 
             page.goto(search_url, wait_until="domcontentloaded", timeout=timeout_ms)
 
-            deadline = time.monotonic() + (timeout_ms / 1000.0)
+            started_at = time.monotonic()
+            deadline = started_at + (timeout_ms / 1000.0)
             dom_seen_at: float | None = None
+            consent_checked = False
+            search_submitted = False
+            search_btn_ready_at: float | None = None
+
+            def debug_meta() -> dict[str, Any]:
+                return {
+                    "search_submitted": search_submitted,
+                    "captured_payloads": len(captured_payloads),
+                    "network_log": network_log,
+                }
 
             while time.monotonic() < deadline:
                 # 1. Immediately inspect any captured Alkali responses.
@@ -168,10 +265,30 @@ def _scrape_once(
 
                 block_reason = detect_block_or_captcha(current_url, body_text)
                 if block_reason:
-                    _save_debug_artifacts(page, debug_dir, route_id)
+                    _save_debug_artifacts(page, debug_dir, route_id, debug_meta())
                     raise ScrapeBlockedError(block_reason)
 
-                # 3. Check for explicit empty results message.
+                # 3. Dismiss Google cookie/consent banner if shown (first few seconds).
+                if not consent_checked or (time.monotonic() - started_at < 8.0):
+                    if _dismiss_consent_if_present(page):
+                        consent_checked = True
+                        time.sleep(0.5)
+                        continue
+                    consent_checked = True
+
+                # 4. On /search, wait for Angular hydration (~1.5s after button enables)
+                # then click Search once to trigger a fresh search.
+                if not search_submitted and (time.monotonic() - started_at < 25.0):
+                    if _find_enabled_search_button(page) is not None:
+                        if search_btn_ready_at is None:
+                            search_btn_ready_at = time.monotonic()
+                        elif time.monotonic() - search_btn_ready_at >= 1.5:
+                            if _click_search_if_on_form(page):
+                                search_submitted = True
+                                time.sleep(0.5)
+                                continue
+
+                # 5. Check for explicit empty results message.
                 if detect_no_flights_text(body_text):
                     return {
                         "status": "no_flights",
@@ -184,7 +301,7 @@ def _scrape_once(
                         "capture_method": "dom",
                     }
 
-                # 4. If Angular Material result rows appeared, allow a brief settle
+                # 6. If Angular Material result rows appeared, allow a brief settle
                 # window for the network payload, then fall back to DOM extraction.
                 try:
                     rows = page.locator("mat-row, tr.mat-mdc-row")
@@ -212,7 +329,7 @@ def _scrape_once(
                 if parsed is not None:
                     return parsed
 
-            _save_debug_artifacts(page, debug_dir, route_id)
+            _save_debug_artifacts(page, debug_dir, route_id, debug_meta())
             raise ScrapeTimeoutError(
                 f"Timed out after {timeout_ms // 1000}s waiting for ITA Matrix results for '{route_id}'."
             )
