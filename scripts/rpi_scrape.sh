@@ -2,8 +2,7 @@
 set -euo pipefail
 
 # Raspberry Pi fallback scraper for ITA Matrix ticket prices.
-# Pulls latest repo state, scrapes any routes missing a successful run today
-# (or passes extra flags like --force / --route <id>), commits, and pushes.
+# Uses Python 3.10+ stdlib only (no Chromium or Playwright required).
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR"
@@ -19,26 +18,6 @@ echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Starting Raspberry Pi fallback scrape..."
 
 # Pull latest GitHub Actions updates first.
 git pull --rebase --autostash
-
-# Activate virtual environment if present.
-if [[ -f "$REPO_DIR/.venv/bin/activate" ]]; then
-  # shellcheck disable=SC1091
-  source "$REPO_DIR/.venv/bin/activate"
-fi
-
-# Auto-detect system Chromium on Raspberry Pi OS / ARM Linux if not explicitly set.
-if [[ -z "${SCRAPER_BROWSER_EXECUTABLE:-}" ]]; then
-  for candidate in /usr/bin/chromium /usr/bin/chromium-browser /usr/bin/google-chrome; do
-    if [[ -x "$candidate" ]]; then
-      export SCRAPER_BROWSER_EXECUTABLE="$candidate"
-      break
-    fi
-  done
-fi
-
-if [[ -n "${SCRAPER_BROWSER_EXECUTABLE:-}" ]]; then
-  echo "Using browser executable: $SCRAPER_BROWSER_EXECUTABLE"
-fi
 
 python3 -m scraper run --source raspberry-pi --only-if-missing-today "$@"
 

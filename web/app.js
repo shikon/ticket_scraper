@@ -306,8 +306,10 @@
                 <span class="badge badge-accent">${escapeHtml(routeSliceDatesText(route))}</span>
               </div>
               <a class="route-link" href="${escapeHtml(
-                route.search_url
-              )}" target="_blank" rel="noopener noreferrer" data-external-link="true">ITA Matrix ↗</a>
+                route.google_flights_url || route.search_url
+              )}" target="_blank" rel="noopener noreferrer" data-external-link="true">${
+          route.google_flights_url ? "Google Flights ↗" : "ITA Matrix ↗"
+        }</a>
             </div>
           </div>
         `;
@@ -470,7 +472,12 @@
       metaParts.push(`All-time low: ${formatPrice(stats.allTimeLow, stats.currency)}`);
     }
     el("detail-route-meta").textContent = metaParts.join(" · ");
-    el("detail-matrix-link").href = route.search_url || "#";
+    const flightsLink = el("detail-flights-link");
+    if (flightsLink) {
+      flightsLink.classList.toggle("hidden", !route.google_flights_url);
+      flightsLink.href = route.google_flights_url || "#";
+    }
+    el("detail-matrix-link").href = route.search_url || "https://matrix.itasoftware.com/search";
 
     renderChart(stats);
 

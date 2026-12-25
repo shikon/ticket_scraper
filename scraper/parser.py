@@ -230,8 +230,20 @@ def _normalize_solution(solution: dict[str, Any]) -> dict[str, Any] | None:
                 if code not in carriers:
                     carriers.append(code)
 
+    if not carriers:
+        ext = itinerary.get("ext") if isinstance(itinerary.get("ext"), dict) else {}
+        for fallback_carrier in (itinerary.get("singleCarrier"), ext.get("dominantCarrier")):
+            if isinstance(fallback_carrier, dict):
+                code = str(fallback_carrier.get("code") or "").strip().upper()
+                name = str(fallback_carrier.get("shortName") or fallback_carrier.get("name") or "").strip()
+                if code and code not in carriers:
+                    carriers.append(code)
+                if name and name not in carrier_names:
+                    carrier_names.append(name)
+
     if isinstance(itinerary.get("duration"), (int, float)):
         duration_minutes = int(itinerary["duration"])
+    total_slice_duration = 0
 
     for sl in raw_slices:
         if not isinstance(sl, dict):
@@ -241,42 +253,60 @@ def _normalize_solution(solution: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(sl.get("arrival"), str):
             arrival = sl["arrival"]
 
-        if duration_minutes == 0 and isinstance(sl.get("duration"), (int, float)):
-            duration_minutes += int(sl["duration"])
+        if isinstance(sl.get("duration"), (int, float)):
+            total_slice_duration += int(sl["duration"])
+
+        # Real Alkali responses often place flight codes on sl['flights'] while
+        # sl['segments'] only holds pricing metadata (no nested flight/carrier).
+        slice_flights: list[str] = []
+        if isinstance(sl.get("flights"), list):
+            for fl in sl["flights"]:
+                if isinstance(fl, str) and fl.strip():
+                    label = fl.strip()
+                    slice_flights.append(label)
+                    flight_numbers.append(label)
 
         segments = sl.get("segments")
+        segment_has_flight_meta = False
         if isinstance(segments, list) and segments:
-            stops_count += max(0, len(segments) - 1)
             for seg in segments:
                 if not isinstance(seg, dict):
                     continue
                 carrier = seg.get("carrier")
                 code = ""
                 if isinstance(carrier, dict):
+                    segment_has_flight_meta = True
                     code = str(carrier.get("code") or "").strip().upper()
                     name = str(carrier.get("shortName") or carrier.get("name") or "").strip()
                     if code and code not in carriers:
                         carriers.append(code)
                     if name and name not in carrier_names:
                         carrier_names.append(name)
-                elif isinstance(carrier, str):
+                elif isinstance(carrier, str) and carrier.strip():
+                    segment_has_flight_meta = True
                     code = carrier.strip().upper()
-                    if code and code not in carriers:
+                    if code not in carriers:
                         carriers.append(code)
 
                 flight_info = seg.get("flight")
                 if isinstance(flight_info, dict):
+                    segment_has_flight_meta = True
                     fc = str(flight_info.get("carrier") or code).strip().upper()
                     fn = str(flight_info.get("number") or "").strip()
                     if fn:
                         label = f"{fc}{fn}" if fc else fn
-                        flight_numbers.append(label)
-        elif isinstance(sl.get("flights"), list):
-            for fl in sl["flights"]:
-                if isinstance(fl, str) and fl.strip():
-                    flight_numbers.append(fl.strip())
-            if isinstance(sl.get("stops"), list):
-                stops_count += len(sl["stops"])
+                        if label not in flight_numbers:
+                            flight_numbers.append(label)
+
+        if isinstance(sl.get("stops"), list):
+            stops_count += len(sl["stops"])
+        elif slice_flights:
+            stops_count += max(0, len(slice_flights) - 1)
+        elif isinstance(segments, list) and segments and segment_has_flight_meta:
+            stops_count += max(0, len(segments) - 1)
+
+    if duration_minutes == 0 and total_slice_duration > 0:
+        duration_minutes = total_slice_duration
 
     if not carriers and flight_numbers:
         for fn in flight_numbers:

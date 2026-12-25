@@ -36,18 +36,12 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install Playwright and Chromium
-        run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          playwright install --with-deps chromium
-
       - name: Run ITA Matrix scraper
         env:
           ROUTE_ID: ${{ inputs.route_id }}
           FORCE_SCRAPE: ${{ inputs.force }}
         run: |
-          args=(--source github-actions --delay 6 --timeout 90 --debug-dir debug_artifacts)
+          args=(--source github-actions --delay 5 --timeout 90 --debug-dir debug_artifacts)
           if [ -n "$ROUTE_ID" ]; then
             args+=(--route "$ROUTE_ID")
           fi

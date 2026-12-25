@@ -1,5 +1,55 @@
 {
   "route_id": "rmq-tfu-2027-03-31",
-  "currency": null,
-  "entries": []
+  "currency": "TWD",
+  "entries": [
+    {
+      "date": "2026-12-25",
+      "scraped_at": "2026-12-25T17:31:57+00:00",
+      "source": "local",
+      "status": "ok",
+      "currency": "TWD",
+      "min_price": 8600.0,
+      "display_total": "TWD8600",
+      "solution_count": 1,
+      "cheapest": {
+        "price": 8600.0,
+        "currency": "TWD",
+        "display_total": "TWD8600",
+        "carriers": [
+          "MU"
+        ],
+        "carrier_names": [
+          "China Eastern"
+        ],
+        "stops": 0,
+        "duration_minutes": 200,
+        "departure": "2027-03-31T19:10+08:00",
+        "arrival": "2027-03-31T22:30+08:00",
+        "flight_numbers": [
+          "MU828"
+        ]
+      },
+      "top_itineraries": [
+        {
+          "price": 8600.0,
+          "currency": "TWD",
+          "display_total": "TWD8600",
+          "carriers": [
+            "MU"
+          ],
+          "carrier_names": [
+            "China Eastern"
+          ],
+          "stops": 0,
+          "duration_minutes": 200,
+          "departure": "2027-03-31T19:10+08:00",
+          "arrival": "2027-03-31T22:30+08:00",
+          "flight_numbers": [
+            "MU828"
+          ]
+        }
+      ],
+      "capture_method": "network"
+    }
+  ]
 }

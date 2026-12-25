@@ -50,16 +50,21 @@ class TestItaMatrixUrlParsing(unittest.TestCase):
         self.assertTrue(parsed.had_solution)
         self.assertFalse(parsed.is_calendar)
         self.assertNotIn("solution", parsed.raw_search)
-        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/search?search="))
+        self.assertEqual(parsed.search_url, "https://matrix.itasoftware.com/search")
+        self.assertEqual(
+            parsed.google_flights_url,
+            "https://www.google.com/travel/flights?q=Flights+to+TFU+from+RMQ+on+2027-03-31+oneway",
+        )
         self.assertEqual(parsed.slices[0]["origin"], ["RMQ"])
         self.assertEqual(parsed.slices[0]["dest"], ["TFU"])
         self.assertEqual(parsed.slices[0]["departure_date"], "2027-03-31")
 
-        # Re-parsing cleaned URL should be idempotent and have no solution key.
-        reparsed = parse_itamatrix_url(parsed.search_url)
+        # Re-parsing a rebuilt /search?search=... URL should be idempotent.
+        rebuilt_url = _make_url(parsed.raw_search, path="/search")
+        reparsed = parse_itamatrix_url(rebuilt_url)
         self.assertFalse(reparsed.had_solution)
         self.assertEqual(reparsed.raw_search, parsed.raw_search)
-        self.assertEqual(reparsed.search_url, parsed.search_url)
+        self.assertEqual(reparsed.google_flights_url, parsed.google_flights_url)
 
     def test_round_trip_url_and_url_safe_unpadded_base64(self) -> None:
         payload = {
@@ -106,7 +111,7 @@ class TestItaMatrixUrlParsing(unittest.TestCase):
         parsed = parse_itamatrix_url(url)
 
         self.assertTrue(parsed.is_calendar)
-        self.assertTrue(parsed.search_url.startswith("https://matrix.itasoftware.com/search?search="))
+        self.assertEqual(parsed.search_url, "https://matrix.itasoftware.com/search")
         self.assertTrue(parsed.default_id.endswith("-cal"))
 
     def test_multi_city_url(self) -> None:

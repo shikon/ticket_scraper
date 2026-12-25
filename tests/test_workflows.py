@@ -19,7 +19,11 @@ class TestRepoAndWorkflows(unittest.TestCase):
         route = doc["routes"][0]
         self.assertEqual(route["id"], "rmq-tfu-2027-03-31")
         self.assertNotIn("solution", route["raw_search"])
-        self.assertTrue(route["search_url"].startswith("https://matrix.itasoftware.com/search?search="))
+        self.assertEqual(route["search_url"], "https://matrix.itasoftware.com/search")
+        self.assertEqual(
+            route["google_flights_url"],
+            "https://www.google.com/travel/flights?q=Flights+to+TFU+from+RMQ+on+2027-03-31+oneway",
+        )
         self.assertTrue((REPO_ROOT / "data" / "prices" / "rmq-tfu-2027-03-31.json").is_file())
         self.assertTrue((REPO_ROOT / "data" / "status.json").is_file())
 
@@ -82,6 +86,7 @@ class TestRepoAndWorkflows(unittest.TestCase):
         self.assertIn("uses: actions/github-script@v8", add_route_yml)
 
         all_yml = "\n".join((scrape_yml, deploy_yml, add_route_yml))
+        self.assertNotIn("playwright", all_yml.lower())
         for deprecated in (
             "actions/checkout@v4",
             "actions/setup-python@v5",

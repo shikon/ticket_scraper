@@ -94,7 +94,7 @@ jobs:
               out.write(f"route_id={route_id}\n")
           PY
 
-      - name: Install Playwright and scrape new route
+      - name: Scrape new route
         if: >
           (github.event_name == 'workflow_dispatch' && inputs.scrape_now) ||
           github.event_name == 'issues'
@@ -105,9 +105,6 @@ jobs:
             echo "No route ID captured; skipping immediate scrape."
             exit 0
           fi
-          pip install --upgrade pip
-          pip install -r requirements.txt
-          playwright install --with-deps chromium
           python -m scraper run --source github-actions --route "$ROUTE_ID" --timeout 90 || true
 
       - name: Commit and push new route data

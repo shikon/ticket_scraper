@@ -5,16 +5,15 @@ Track airplane ticket prices daily straight from **ITA Matrix** (`matrix.itasoft
 ## How It Works
 
 ```text
-  ITA Matrix URL
+  Pasted ITA Matrix URL
        │
-       ▼  (strips ephemeral session/solution IDs)
-  data/routes.json
+       ▼  (extracts raw_search, strips ephemeral session/solution IDs)
+  data/routes.json (+ durable Google Flights link)
        │
-       ├──► GitHub Actions (daily 06:17 UTC) ──► Playwright Chromium
-       │                                              │
-       │                                   (intercepts Alkali JSON,
-       │                                    DOM fallback, CAPTCHA-safe)
-       │                                              │
+       ├──► GitHub Actions (daily 06:17 UTC) ──► Direct Alkali API
+       │                                         (POST content-alkalimatrix-pa.googleapis.com/batch,
+       │                                          auto-fetches public browser API key)
+       │
        ├──► Raspberry Pi fallback (09:30 UTC) ────────┤
        │     (runs --only-if-missing-today)           ▼
        │                                    data/prices/<id>.json
@@ -25,24 +24,22 @@ Track airplane ticket prices daily straight from **ITA Matrix** (`matrix.itasoft
                                      (web/ + data/ via Chart.js)
 ```
 
+- **Zero dependencies**: Pure Python 3.10+ standard library only. No Chromium, Playwright, or `pip install` required on GitHub Actions or Raspberry Pi.
+- **No manual API key required**: `scraper/alkali.py` automatically discovers Matrix's public browser API key from `matrix.itasoftware.com/search` JS bundles and caches it locally (7-day TTL). Optional override: set `ITAMATRIX_API_KEY`.
 - **Zero-build frontend** (`web/`): Plain HTML/CSS/JS + Chart.js CDN. No Node.js build step required.
-- **Zero-dependency core CLI** (`scraper/`): Python 3.10+ stdlib only for URL decoding, route management, storage, static site builds, and tests. Only `playwright` is needed for live scraping.
-- **Pre-seeded route**: `RMQ → TFU (2027-03-31)` (`rmq-tfu-2027-03-31`), cleaned from your ITA Matrix itinerary URL with session tokens removed.
+- **Durable links**: Because ITA Matrix `/flights?search=` and `/itinerary?search=` links expire with their server session, each route stores a permanent **Google Flights** deep link (`google_flights_url`) alongside bare `matrix.itasoftware.com/search`.
+- **Pre-seeded route**: `RMQ → TFU (2027-03-31)` (`rmq-tfu-2027-03-31`).
 
 ---
 
 ## Quick Start (GitHub + GitHub Pages)
 
-1. **Create a GitHub repository** (e.g., `ticket_scraper`) and push this repo:
-   ```bash
-   git remote add origin https://github.com/<your-username>/ticket_scraper.git
-   git push -u origin main
-   ```
+1. **Push to GitHub** (`main` branch).
 2. **Enable GitHub Pages**:
    - Go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
 3. **Run the first scrape** (optional, otherwise runs daily at `06:17 UTC`):
    - Go to **Actions → Daily Ticket Price Scrape → Run workflow**.
-   - When finished, it automatically commits `data/` and deploys the dashboard to `https://<your-username>.github.io/ticket_scraper/`.
+   - When finished, it automatically commits `data/` and deploys the dashboard to `https://<your-username>.github.io/<repo>/`.
 4. **Ensure Actions can push commits**:
    - Under **Settings → Actions → General → Workflow permissions**, ensure workflows have read and write permissions (the workflow files also declare explicit `permissions:`).
 
@@ -50,7 +47,7 @@ Track airplane ticket prices daily straight from **ITA Matrix** (`matrix.itasoft
 
 ## Adding New Routes via ITA Matrix
 
-Paste **any** ITA Matrix URL (`/itinerary?search=...`, `/flights?search=...`, `/calendar?search=...`, or `/search?search=...`). The tracker automatically decodes the Base64 JSON, strips the temporary `solution` session object, and keeps all slices, dates, stops, routing codes, cabin, and passenger options intact.
+Paste **any** ITA Matrix URL (`/itinerary?search=...`, `/flights?search=...`, `/calendar?search=...`, or `/search?search=...`). The tracker decodes the Base64 JSON, strips the temporary `solution` session object, stores all slices/dates/stops/routing codes/cabin/passenger options in `raw_search`, and generates a durable Google Flights link.
 
 You can add routes in four ways:
 
@@ -80,27 +77,31 @@ python -m scraper remove <route_id> --delete-history
 
 ---
 
-## Preview the Dashboard Locally
+## Preview and Run Locally
+
+Serve the dashboard locally:
 
 ```bash
 python -m scraper serve --port 8000
 ```
 
-Open `http://127.0.0.1:8000` in your browser. (Press `Ctrl+C` to stop.)
-
-To run a live scrape locally (requires Playwright + Chromium):
+Run a live scrape locally (zero installs needed):
 
 ```bash
-pip install -r requirements.txt
-playwright install chromium
 python -m scraper run --source local
+```
+
+Optional environment variable to override automatic API key discovery:
+
+```bash
+ITAMATRIX_API_KEY="AIza..." python -m scraper run --source local
 ```
 
 ---
 
 ## Raspberry Pi Fallback Setup
 
-Cloud runners (like GitHub Actions) are occasionally rate-limited or shown a CAPTCHA by ITA Matrix. The included Raspberry Pi fallback script pulls the latest data from GitHub, skips any route that already succeeded today (`--only-if-missing-today`), scrapes whatever is missing using your residential IP, and pushes the updated JSON back to GitHub (which automatically triggers a GitHub Pages redeploy).
+Cloud runners are occasionally rate-limited by Google. The Raspberry Pi fallback pulls the latest data from GitHub, skips any route that already succeeded today (`--only-if-missing-today`), scrapes missing routes using Python stdlib only, and pushes updated JSON back to GitHub (which automatically triggers a GitHub Pages redeploy).
 
 1. **Clone the repo on your Raspberry Pi** (SSH recommended for passwordless pushes):
    ```bash
@@ -112,7 +113,6 @@ Cloud runners (like GitHub Actions) are occasionally rate-limited or shown a CAP
    chmod +x scripts/rpi_setup.sh scripts/rpi_scrape.sh
    ./scripts/rpi_setup.sh
    ```
-   This installs/checks system Chromium (`/usr/bin/chromium` or `/usr/bin/chromium-browser`), creates `.venv`, and installs `requirements.txt`.
 3. **Test it manually**:
    ```bash
    ./scripts/rpi_scrape.sh --force
@@ -138,7 +138,7 @@ journalctl -u ticket-scraper.service -n 50
 
 ## Running Tests
 
-Core tests use the Python standard library (`unittest`) and require no extra installs:
+Tests use the Python standard library (`unittest`) and require no extra installs:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -146,6 +146,6 @@ python -m unittest discover -s tests -v
 
 ## Notes & Limitations
 
-- **Anti-bot / CAPTCHA handling**: If ITA Matrix presents a verification challenge, the scraper intentionally stops for that route and marks it `blocked` in `data/status.json` instead of attempting to bypass it. The Raspberry Pi fallback can then try later from a home network.
-- **ITA Matrix currency**: Prices are recorded in the currency ITA Matrix returns (or explicitly specified in your search URL's `options.currency`).
+- **Anti-bot / rate-limit handling**: If ITA Matrix returns HTTP 403/429 or a verification challenge, the scraper intentionally stops for that route and marks it `blocked` in `data/status.json` instead of attempting to bypass it.
+- **Currency**: Prices are recorded in the currency ITA Matrix returns (or specified in your search URL's `options.currency`).
 - **Agent Instructions**: Includes both [`AGENTS.md`](AGENTS.md) (Antigravity) and [`.github/copilot-instructions.md`](.github/copilot-instructions.md) (GitHub Copilot).

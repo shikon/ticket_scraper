@@ -1,24 +1,24 @@
 {
-  "last_run_at": "2026-12-25T16:16:42+00:00",
-  "last_source": "github-actions",
+  "last_run_at": "2026-12-25T17:31:25+00:00",
+  "last_source": "local",
   "summary": {
     "total": 1,
-    "ok": 0,
+    "ok": 1,
     "no_flights": 0,
     "blocked": 0,
-    "error": 1,
+    "error": 0,
     "skipped": 0
   },
   "routes": {
     "rmq-tfu-2027-03-31": {
-      "status": "error",
-      "checked_at": "2026-12-25T16:16:42+00:00",
-      "source": "github-actions",
-      "min_price": null,
-      "currency": null,
-      "display_total": null,
-      "error": "Timed out after 60s waiting for ITA Matrix results for 'rmq-tfu-2027-03-31'.",
-      "capture_method": null
+      "status": "ok",
+      "checked_at": "2026-12-25T17:31:25+00:00",
+      "source": "local",
+      "min_price": 8600.0,
+      "currency": "TWD",
+      "display_total": "TWD8600",
+      "error": null,
+      "capture_method": "network"
     }
   }
 }

@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, quote_plus, unquote, urlparse
 
 ALLOWED_HOST_SUFFIX = "matrix.itasoftware.com"
 ALLOWED_PATHS = {"/itinerary", "/flights", "/calendar", "/search", "/"}
@@ -38,6 +38,7 @@ class ParsedRoute:
     currency: str | None = None
     is_calendar: bool = False
     had_solution: bool = False
+    google_flights_url: str = ""
     original_url: str = field(default="", repr=False)
 
     def to_route_record(
@@ -63,6 +64,7 @@ class ParsedRoute:
             "extra_stops": self.extra_stops,
             "currency": self.currency,
             "search_url": self.search_url,
+            "google_flights_url": self.google_flights_url,
             "raw_search": self.raw_search,
             "notes": notes,
             "added_at": timestamp,
@@ -226,6 +228,56 @@ def _build_default_name(trip_type: str, slices: list[dict[str, Any]]) -> str:
     return f"{label} ({dep})" if dep else label
 
 
+def build_google_flights_url(
+    trip_type: str, slices: list[dict[str, Any]], cabin: str = "COACH"
+) -> str:
+    """Build a durable Google Flights deep link (no expiring session IDs)."""
+    if not slices:
+        return "https://www.google.com/travel/flights"
+
+    cabin_map = {
+        "PREMIUM-COACH": "premium economy",
+        "PREMIUM_COACH": "premium economy",
+        "BUSINESS": "business class",
+        "FIRST": "first class",
+    }
+    cabin_phrase = cabin_map.get(cabin.upper(), "")
+
+    first = slices[0]
+    origin = first["origin"][0]
+    dest = first["dest"][0]
+    dep = first.get("departure_date") or ""
+
+    if trip_type == "round-trip" and len(slices) >= 2:
+        ret = first.get("return_date") or slices[1].get("departure_date") or ""
+        parts = ["Flights", "to", dest, "from", origin]
+        if dep:
+            parts.extend(["on", dep])
+        if ret:
+            parts.extend(["through", ret])
+    elif trip_type == "multi-city" and len(slices) > 1:
+        parts = ["Flights"]
+        for idx, sl in enumerate(slices):
+            o = sl["origin"][0]
+            d = sl["dest"][0]
+            dt = sl.get("departure_date") or ""
+            if idx > 0:
+                parts.append("then")
+            parts.extend(["from", o, "to", d])
+            if dt:
+                parts.extend(["on", dt])
+    else:
+        parts = ["Flights", "to", dest, "from", origin]
+        if dep:
+            parts.extend(["on", dep])
+        parts.append("oneway")
+
+    if cabin_phrase:
+        parts.append(cabin_phrase)
+
+    return f"https://www.google.com/travel/flights?q={quote_plus(' '.join(parts))}"
+
+
 def parse_itamatrix_url(url: str) -> ParsedRoute:
     """Parse any ITA Matrix URL, strip ephemeral session state, and build a durable URL."""
     if not isinstance(url, str) or not url.strip():
@@ -289,9 +341,10 @@ def parse_itamatrix_url(url: str) -> ParsedRoute:
     except (TypeError, ValueError):
         adults = 1
 
-    target_path = "/search"
-    encoded_search = _encode_search_payload(clean_payload)
-    search_url = f"https://matrix.itasoftware.com{target_path}?search={encoded_search}"
+    # ITA Matrix deep links expire without an active server session.
+    # Store bare /search as Matrix entry point and build a durable Google Flights link.
+    search_url = "https://matrix.itasoftware.com/search"
+    google_flights_url = build_google_flights_url(trip_type, slices, cabin)
 
     return ParsedRoute(
         default_id=_build_default_id(trip_type, slices, is_calendar),
@@ -307,6 +360,7 @@ def parse_itamatrix_url(url: str) -> ParsedRoute:
         currency=currency,
         is_calendar=is_calendar,
         had_solution=had_solution,
+        google_flights_url=google_flights_url,
         original_url=cleaned_input,
     )
 

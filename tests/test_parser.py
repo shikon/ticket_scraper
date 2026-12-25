@@ -130,6 +130,40 @@ class TestParser(unittest.TestCase):
         self.assertEqual(result["currency"], "TWD")
         self.assertEqual(result["cheapest"]["stops"], 1)
 
+    def test_parse_real_alkali_slice_flights_and_duration(self) -> None:
+        payload = {
+            "solutionList": {
+                "solutions": [
+                    {
+                        "displayTotal": "TWD8600",
+                        "itinerary": {
+                            "ext": {
+                                "dominantCarrier": {"code": "MU", "shortName": "China Eastern"}
+                            },
+                            "slices": [
+                                {
+                                    "departure": "2027-03-31T19:10+08:00",
+                                    "arrival": "2027-03-31T22:30+08:00",
+                                    "flights": ["MU828"],
+                                    "segments": [{"pricings": [{"paxCount": 1}]}],
+                                    "duration": 200,
+                                }
+                            ],
+                        },
+                    }
+                ]
+            }
+        }
+        result = parse_alkali_response(json.dumps(payload))
+        self.assertIsNotNone(result)
+        assert result is not None
+        cheapest = result["cheapest"]
+        self.assertEqual(cheapest["flight_numbers"], ["MU828"])
+        self.assertEqual(cheapest["stops"], 0)
+        self.assertEqual(cheapest["duration_minutes"], 200)
+        self.assertEqual(cheapest["carriers"], ["MU"])
+        self.assertEqual(cheapest["carrier_names"], ["China Eastern"])
+
     def test_detect_block_or_captcha(self) -> None:
         self.assertIsNotNone(
             detect_block_or_captcha("https://www.google.com/sorry/index", "")

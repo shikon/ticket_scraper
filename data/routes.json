@@ -24,7 +24,8 @@
       "stops": "-1",
       "extra_stops": "1",
       "currency": null,
-      "search_url": "https://matrix.itasoftware.com/search?search=eyJ0eXBlIjoib25lLXdheSIsInNsaWNlcyI6W3sib3JpZ2luIjpbIlJNUSJdLCJkZXN0IjpbIlRGVSJdLCJkYXRlcyI6eyJzZWFyY2hEYXRlVHlwZSI6InNwZWNpZmljIiwiZGVwYXJ0dXJlRGF0ZSI6IjIwMjctMDMtMzEiLCJkZXBhcnR1cmVEYXRlVHlwZSI6ImRlcGFydCIsImRlcGFydHVyZURhdGVNb2RpZmllciI6IjAiLCJkZXBhcnR1cmVEYXRlUHJlZmVycmVkVGltZXMiOltdLCJyZXR1cm5EYXRlVHlwZSI6ImRlcGFydCIsInJldHVybkRhdGVNb2RpZmllciI6IjAiLCJyZXR1cm5EYXRlUHJlZmVycmVkVGltZXMiOltdfX1dLCJvcHRpb25zIjp7ImNhYmluIjoiQ09BQ0giLCJzdG9wcyI6Ii0xIiwiZXh0cmFTdG9wcyI6IjEiLCJhbGxvd0FpcnBvcnRDaGFuZ2VzIjoidHJ1ZSIsInNob3dPbmx5QXZhaWxhYmxlIjoidHJ1ZSJ9LCJwYXgiOnsiYWR1bHRzIjoiMSJ9fQ%3D%3D",
+      "search_url": "https://matrix.itasoftware.com/search",
+      "google_flights_url": "https://www.google.com/travel/flights?q=Flights+to+TFU+from+RMQ+on+2027-03-31+oneway",
       "raw_search": {
         "type": "one-way",
         "slices": [

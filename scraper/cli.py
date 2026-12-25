@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import functools
 import http.server
+import json
 import os
 import random
 import shutil
@@ -14,9 +15,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .browser import (
+from .alkali import (
+    ScrapeApiError,
     ScrapeBlockedError,
-    ScrapeDependencyError,
     ScrapeTimeoutError,
     scrape_route,
 )
@@ -59,25 +60,35 @@ def _cmd_add(args: argparse.Namespace) -> int:
     routes_doc = load_routes(data_dir)
     routes: list[dict[str, Any]] = routes_doc["routes"]
 
-    # Deduplicate if an identical cleaned search URL is already tracked.
+    # Deduplicate if an identical cleaned raw_search payload is already tracked.
+    canonical_new = json.dumps(parsed.raw_search, sort_keys=True, separators=(",", ":"))
     for existing in routes:
-        if existing.get("search_url") == parsed.search_url:
-            updated = False
-            if args.name and existing.get("name") != args.name:
-                existing["name"] = args.name
-                updated = True
-            if args.notes is not None and existing.get("notes") != args.notes:
-                existing["notes"] = args.notes
-                updated = True
-            if not existing.get("enabled", True):
-                existing["enabled"] = True
-                updated = True
-            if updated:
-                save_routes(data_dir, routes_doc)
-                print(f"Updated existing route '{existing['id']}' ({existing['name']}).")
-            else:
-                print(f"Route '{existing['id']}' already exists with this exact search.")
-            return 0
+        existing_raw = existing.get("raw_search")
+        if isinstance(existing_raw, dict):
+            canonical_existing = json.dumps(existing_raw, sort_keys=True, separators=(",", ":"))
+            if canonical_existing == canonical_new:
+                updated = False
+                if args.name and existing.get("name") != args.name:
+                    existing["name"] = args.name
+                    updated = True
+                if args.notes is not None and existing.get("notes") != args.notes:
+                    existing["notes"] = args.notes
+                    updated = True
+                if existing.get("search_url") != parsed.search_url:
+                    existing["search_url"] = parsed.search_url
+                    updated = True
+                if parsed.google_flights_url and existing.get("google_flights_url") != parsed.google_flights_url:
+                    existing["google_flights_url"] = parsed.google_flights_url
+                    updated = True
+                if not existing.get("enabled", True):
+                    existing["enabled"] = True
+                    updated = True
+                if updated:
+                    save_routes(data_dir, routes_doc)
+                    print(f"Updated existing route '{existing['id']}' ({existing['name']}).")
+                else:
+                    print(f"Route '{existing['id']}' already exists with this exact search.")
+                return 0
 
     existing_ids = {str(r.get("id")) for r in routes}
     if args.id:
@@ -111,9 +122,9 @@ def _cmd_add(args: argparse.Namespace) -> int:
 
     print(f"Added route: {record['id']} — {record['name']}")
     print(f"  Trip:    {record['trip_type']} | Cabin: {record['cabin']} | Adults: {record['adults']}")
-    print(f"  Cleaned: {record['search_url']}")
+    print(f"  Flights: {record['google_flights_url']}")
     if parsed.had_solution:
-        print("  Note:    Stripped ephemeral 'solution' session IDs from URL.")
+        print("  Note:    Stripped ephemeral 'solution' session IDs.")
     return 0
 
 
@@ -136,7 +147,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
         history = load_price_history(data_dir, rid)
         ok_entries = [e for e in history.get("entries", []) if e.get("status") == "ok"]
         last_price = ok_entries[-1].get("display_total") if ok_entries else "—"
-        url = str(route.get("search_url", ""))
+        url = str(route.get("google_flights_url") or route.get("search_url", ""))
         short_url = url if len(url) <= 46 else url[:43] + "..."
         print(f"{rid:<26} {status_label:<10} {name:<28} {str(last_price):<14} {short_url}")
     return 0
@@ -222,9 +233,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         try:
             scraped = scrape_route(
                 route,
-                timeout_ms=int(args.timeout * 1000),
-                headless=args.headless,
-                browser_executable=args.browser_executable,
+                timeout_s=float(args.timeout),
                 debug_dir=debug_dir,
             )
             entry: dict[str, Any] = {
@@ -260,10 +269,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             print(f"  [blocked] {msg}", file=sys.stderr)
             _emit_gh_warning(f"Route {route_id} blocked: {msg}")
             results.append({"route_id": route_id, "status": "blocked", "error": msg})
-        except ScrapeDependencyError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 2
-        except (ScrapeTimeoutError, Exception) as exc:
+        except (ScrapeTimeoutError, ScrapeApiError, Exception) as exc:
             had_failure = True
             msg = str(exc)
             print(f"  [error] {msg}", file=sys.stderr)
@@ -381,11 +387,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--include-expired", action="store_true", help="Also scrape routes with past dates.")
     p_run.add_argument("--delay", type=float, default=5.0, help="Seconds between route scrapes.")
     p_run.add_argument("--timeout", type=float, default=60.0, help="Timeout per route in seconds.")
-    mode = p_run.add_mutually_exclusive_group()
-    mode.add_argument("--headless", dest="headless", action="store_true", default=True)
-    mode.add_argument("--headed", dest="headless", action="store_false")
-    p_run.add_argument("--browser-executable", default=None, help="Explicit path to Chromium binary.")
-    p_run.add_argument("--debug-dir", default=None, help="Save screenshots/HTML on block or timeout.")
+    p_run.add_argument("--debug-dir", default=None, help="Save raw API responses on block, error, or timeout.")
     p_run.add_argument("--strict", action="store_true", help="Exit non-zero if any route fails or is blocked.")
     p_run.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
     p_run.set_defaults(func=_cmd_run)
