@@ -1,0 +1,15 @@
+[project]
+name = "ticket-scraper"
+version = "0.1.0"
+description = "Daily ITA Matrix airplane ticket price tracker with GitHub Actions, GitHub Pages dashboard, and Raspberry Pi fallback."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "playwright>=1.48.0",
+]
+
+[project.scripts]
+ticket-scraper = "scraper.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

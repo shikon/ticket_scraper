@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "id": "rmq-tfu-2027-03-31",
+      "name": "RMQ → TFU (2027-03-31)",
+      "enabled": true,
+      "trip_type": "one-way",
+      "is_calendar": false,
+      "slices": [
+        {
+          "origin": [
+            "RMQ"
+          ],
+          "dest": [
+            "TFU"
+          ],
+          "search_date_type": "specific",
+          "departure_date": "2027-03-31"
+        }
+      ],
+      "cabin": "COACH",
+      "adults": 1,
+      "stops": "-1",
+      "extra_stops": "1",
+      "currency": null,
+      "search_url": "https://matrix.itasoftware.com/flights?search=eyJ0eXBlIjoib25lLXdheSIsInNsaWNlcyI6W3sib3JpZ2luIjpbIlJNUSJdLCJkZXN0IjpbIlRGVSJdLCJkYXRlcyI6eyJzZWFyY2hEYXRlVHlwZSI6InNwZWNpZmljIiwiZGVwYXJ0dXJlRGF0ZSI6IjIwMjctMDMtMzEiLCJkZXBhcnR1cmVEYXRlVHlwZSI6ImRlcGFydCIsImRlcGFydHVyZURhdGVNb2RpZmllciI6IjAiLCJkZXBhcnR1cmVEYXRlUHJlZmVycmVkVGltZXMiOltdLCJyZXR1cm5EYXRlVHlwZSI6ImRlcGFydCIsInJldHVybkRhdGVNb2RpZmllciI6IjAiLCJyZXR1cm5EYXRlUHJlZmVycmVkVGltZXMiOltdfX1dLCJvcHRpb25zIjp7ImNhYmluIjoiQ09BQ0giLCJzdG9wcyI6Ii0xIiwiZXh0cmFTdG9wcyI6IjEiLCJhbGxvd0FpcnBvcnRDaGFuZ2VzIjoidHJ1ZSIsInNob3dPbmx5QXZhaWxhYmxlIjoidHJ1ZSJ9LCJwYXgiOnsiYWR1bHRzIjoiMSJ9fQ%3D%3D",
+      "raw_search": {
+        "type": "one-way",
+        "slices": [
+          {
+            "origin": [
+              "RMQ"
+            ],
+            "dest": [
+              "TFU"
+            ],
+            "dates": {
+              "searchDateType": "specific",
+              "departureDate": "2027-03-31",
+              "departureDateType": "depart",
+              "departureDateModifier": "0",
+              "departureDatePreferredTimes": [],
+              "returnDateType": "depart",
+              "returnDateModifier": "0",
+              "returnDatePreferredTimes": []
+            }
+          }
+        ],
+        "options": {
+          "cabin": "COACH",
+          "stops": "-1",
+          "extraStops": "1",
+          "allowAirportChanges": "true",
+          "showOnlyAvailable": "true"
+        },
+        "pax": {
+          "adults": "1"
+        }
+      },
+      "notes": "",
+      "added_at": "2026-12-25T16:11:06+00:00"
+    }
+  ]
+}

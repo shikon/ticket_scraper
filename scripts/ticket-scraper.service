@@ -1,0 +1,16 @@
+[Unit]
+Description=ITA Matrix ticket price scraper (Raspberry Pi fallback)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Update User and WorkingDirectory to match your Raspberry Pi setup:
+User=pi
+WorkingDirectory=/home/pi/ticket_scraper
+ExecStart=/home/pi/ticket_scraper/scripts/rpi_scrape.sh
+TimeoutStartSec=15min
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

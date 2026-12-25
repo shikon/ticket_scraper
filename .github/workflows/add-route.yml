@@ -1,0 +1,157 @@
+name: Add Route
+
+on:
+  workflow_dispatch:
+    inputs:
+      itamatrix_url:
+        description: "ITA Matrix URL (https://matrix.itasoftware.com/...?search=...)"
+        required: true
+        type: string
+      name:
+        description: "Optional custom route display name"
+        required: false
+        type: string
+        default: ""
+      scrape_now:
+        description: "Scrape the route immediately after adding it"
+        required: false
+        type: boolean
+        default: true
+  issues:
+    types: [opened, labeled]
+
+concurrency:
+  group: ticket-scrape
+  cancel-in-progress: false
+
+jobs:
+  add-route:
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (
+        contains(github.event.issue.labels.*.name, 'add-route') &&
+        contains(fromJSON('["OWNER","COLLABORATOR","MEMBER"]'), github.event.issue.author_association)
+      )
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Extract and add route
+        id: add
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_URL: ${{ inputs.itamatrix_url }}
+          INPUT_NAME: ${{ inputs.name }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          event = os.environ.get("EVENT_NAME", "")
+          if event == "workflow_dispatch":
+              url = os.environ.get("INPUT_URL", "").strip()
+              name = os.environ.get("INPUT_NAME", "").strip()
+          else:
+              body = os.environ.get("ISSUE_BODY", "")
+              match = re.search(r"https?://(?:[a-z0-9-]+\.)?matrix\.itasoftware\.com/\S+", body)
+              if not match:
+                  print("Error: no ITA Matrix URL found in issue body.", file=sys.stderr)
+                  sys.exit(1)
+              url = match.group(0).rstrip(").,>]\"'")
+              raw_title = os.environ.get("ISSUE_TITLE", "").strip()
+              name = re.sub(r"^add\s+route\s*:\s*", "", raw_title, flags=re.IGNORECASE).strip()
+
+          cmd = [sys.executable, "-m", "scraper", "add", url]
+          if name:
+              cmd.extend(["--name", name])
+
+          result = subprocess.run(cmd, capture_output=True, text=True)
+          print(result.stdout)
+          if result.stderr:
+              print(result.stderr, file=sys.stderr)
+          if result.returncode != 0:
+              sys.exit(result.returncode)
+
+          route_id = ""
+          m = re.search(r"(?:Added route:|Updated existing route '|Route ')([a-z0-9-]+)", result.stdout)
+          if m:
+              route_id = m.group(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"route_id={route_id}\n")
+          PY
+
+      - name: Install Playwright and scrape new route
+        if: >
+          (github.event_name == 'workflow_dispatch' && inputs.scrape_now) ||
+          github.event_name == 'issues'
+        env:
+          ROUTE_ID: ${{ steps.add.outputs.route_id }}
+        run: |
+          if [ -z "$ROUTE_ID" ]; then
+            echo "No route ID captured; skipping immediate scrape."
+            exit 0
+          fi
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+          python -m scraper run --source github-actions --route "$ROUTE_ID" --timeout 60 || true
+
+      - name: Commit and push new route data
+        env:
+          ROUTE_ID: ${{ steps.add.outputs.route_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          git commit -m "feat(routes): add/update route ${ROUTE_ID:-from-itamatrix}"
+          git pull --rebase --autostash
+          git push
+
+      - name: Comment and close issue
+        if: github.event_name == 'issues'
+        uses: actions/github-script@v7
+        env:
+          ROUTE_ID: ${{ steps.add.outputs.route_id }}
+        with:
+          script: |
+            const routeId = process.env.ROUTE_ID || "unknown";
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `Added route \`${routeId}\` to \`data/routes.json\` and queued a dashboard redeploy.`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: "closed",
+              state_reason: "completed"
+            });
+
+  deploy:
+    needs: add-route
+    if: success()
+    uses: ./.github/workflows/deploy-pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flight Price Tracker — ITA Matrix</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✈</div>
+        <div>
+          <h1>Flight Price Tracker</h1>
+          <p class="subtitle" id="last-run-subtitle">Loading scrape status…</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="source-pill hidden" id="last-source-pill"></span>
+        <button class="btn btn-ghost" id="theme-toggle" type="button" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <span id="theme-icon">☀</span>
+        </button>
+        <button class="btn btn-primary" id="open-add-modal" type="button">+ Add Route</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Summary metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Active Routes</span>
+        <strong class="kpi-value" id="kpi-active-routes">—</strong>
+        <span class="kpi-meta" id="kpi-total-routes">of — tracked</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Lowest Current Price</span>
+        <strong class="kpi-value" id="kpi-lowest-current">—</strong>
+        <span class="kpi-meta" id="kpi-atl-count">— at all-time low</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Last Successful Run</span>
+        <strong class="kpi-value kpi-value-sm" id="kpi-last-run">—</strong>
+        <span class="kpi-meta" id="kpi-last-source">No scrapes yet</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Scrape Health</span>
+        <strong class="kpi-value kpi-value-sm" id="kpi-health">—</strong>
+        <span class="kpi-meta" id="kpi-health-detail">Waiting for first run</span>
+      </article>
+    </section>
+
+    <main class="main-content">
+      <section class="routes-section">
+        <div class="section-header">
+          <h2>Tracked Routes</h2>
+          <span class="muted-text" id="routes-hint">Select a route to inspect its daily price history</span>
+        </div>
+        <div class="routes-grid" id="routes-grid">
+          <div class="empty-card">Loading routes…</div>
+        </div>
+      </section>
+
+      <section class="detail-section hidden" id="detail-section">
+        <div class="detail-header">
+          <div>
+            <div class="detail-title-row">
+              <h2 id="detail-route-name">—</h2>
+              <span class="badge hidden" id="detail-atl-badge">All-time low</span>
+              <span class="badge badge-neutral" id="detail-status-badge">—</span>
+            </div>
+            <p class="detail-meta" id="detail-route-meta">—</p>
+          </div>
+          <div class="detail-actions">
+            <a class="btn btn-secondary" id="detail-matrix-link" href="#" target="_blank" rel="noopener noreferrer">
+              Open in ITA Matrix ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="panel chart-panel">
+          <div class="panel-header">
+            <h3>Daily Price History</h3>
+            <div class="segmented" role="group" aria-label="Date range filter">
+              <button class="seg-btn" type="button" data-range="30">30d</button>
+              <button class="seg-btn" type="button" data-range="90">90d</button>
+              <button class="seg-btn active" type="button" data-range="all">All</button>
+            </div>
+          </div>
+          <div class="chart-wrapper" id="chart-wrapper">
+            <canvas id="price-chart"></canvas>
+            <div class="chart-empty hidden" id="chart-empty">
+              <p><strong>No price history yet for this route.</strong></p>
+              <p class="muted-text">
+                Run the daily GitHub Actions workflow or the Raspberry Pi fallback script to record the first price point.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tables-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Latest Top Itineraries</h3>
+              <span class="muted-text" id="itineraries-meta">—</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Price</th>
+                    <th>Airline</th>
+                    <th>Flights</th>
+                    <th>Stops</th>
+                    <th>Duration</th>
+                    <th>Schedule</th>
+                  </tr>
+                </thead>
+                <tbody id="itineraries-tbody">
+                  <tr><td colspan="6" class="empty-cell">No itineraries captured yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Scrape History</h3>
+              <span class="muted-text" id="history-meta">—</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date (UTC)</th>
+                    <th>Price</th>
+                    <th>Status</th>
+                    <th>Source</th>
+                    <th>Method</th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody">
+                  <tr><td colspan="5" class="empty-cell">No scrape runs recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Powered by GitHub Actions, GitHub Pages &amp; Raspberry Pi fallback</span>
+      <span>Data refreshed daily from ITA Matrix</span>
+    </footer>
+  </div>
+
+  <!-- Add Route Modal -->
+  <div class="modal-backdrop hidden" id="add-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="add-modal-title">Add Route from ITA Matrix</h2>
+          <p class="muted-text">Paste any <code>matrix.itasoftware.com</code> search or itinerary URL. Session tokens are stripped automatically.</p>
+        </div>
+        <button class="btn btn-ghost" id="close-add-modal" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field-label" for="route-url-input">ITA Matrix URL</label>
+        <textarea
+          id="route-url-input"
+          class="input textarea"
+          rows="4"
+          placeholder="https://matrix.itasoftware.com/itinerary?search=eyJ..."
+        ></textarea>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label class="field-label" for="route-name-input">Custom name (optional)</label>
+            <input id="route-name-input" class="input" type="text" placeholder="e.g. Taichung to Chengdu" />
+          </div>
+          <div class="form-field">
+            <label class="field-label" for="repo-slug-input">GitHub repo (owner/repo)</label>
+            <input id="repo-slug-input" class="input" type="text" placeholder="auto-detected on GitHub Pages" />
+          </div>
+        </div>
+
+        <div class="preview-box hidden" id="url-preview"></div>
+        <div class="error-box hidden" id="url-error"></div>
+
+        <div class="action-cards" id="add-actions">
+          <div class="action-card">
+            <h4>1. Add via GitHub Actions</h4>
+            <p class="muted-text">Opens the <code>Add Route</code> workflow page so you can run it in one click.</p>
+            <a class="btn btn-secondary btn-sm disabled" id="action-gh-workflow" href="#" target="_blank" rel="noopener noreferrer">
+              Open Workflow ↗
+            </a>
+          </div>
+          <div class="action-card">
+            <h4>2. Add via GitHub Issue</h4>
+            <p class="muted-text">Opens a pre-filled <code>add-route</code> issue that triggers automation automatically.</p>
+            <a class="btn btn-secondary btn-sm disabled" id="action-gh-issue" href="#" target="_blank" rel="noopener noreferrer">
+              Create Issue ↗
+            </a>
+          </div>
+          <div class="action-card">
+            <h4>3. Copy CLI Command</h4>
+            <p class="muted-text">Add locally from your terminal or Raspberry Pi and push to Git.</p>
+            <div class="copy-row">
+              <button class="btn btn-secondary btn-sm" id="copy-cli-btn" type="button" disabled>Copy CLI</button>
+              <button class="btn btn-ghost btn-sm" id="copy-json-btn" type="button" disabled>Copy JSON</button>
+            </div>
+          </div>
+        </div>
+        <pre class="code-preview hidden" id="command-preview"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

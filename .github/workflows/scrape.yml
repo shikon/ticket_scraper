@@ -1,0 +1,79 @@
+name: Daily Ticket Price Scrape
+
+on:
+  schedule:
+    # Runs daily at 06:17 UTC
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      route_id:
+        description: "Optional single route ID to scrape (leave empty for all enabled routes)"
+        required: false
+        type: string
+        default: ""
+      force:
+        description: "Overwrite today's existing successful scrape entry"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ticket-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright and Chromium
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+
+      - name: Run ITA Matrix scraper
+        env:
+          ROUTE_ID: ${{ inputs.route_id }}
+          FORCE_SCRAPE: ${{ inputs.force }}
+        run: |
+          args=(--source github-actions --delay 6 --timeout 60)
+          if [ -n "$ROUTE_ID" ]; then
+            args+=(--route "$ROUTE_ID")
+          fi
+          if [ "$FORCE_SCRAPE" = "true" ]; then
+            args+=(--force)
+          fi
+          python -m scraper run "${args[@]}"
+
+      - name: Commit and push updated prices
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(data): update daily flight prices ($(date -u +%Y-%m-%d))"
+          git pull --rebase --autostash
+          git push
+
+  deploy:
+    needs: scrape
+    if: always()
+    uses: ./.github/workflows/deploy-pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
