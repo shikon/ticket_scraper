@@ -50,6 +50,55 @@
         }
       ],
       "capture_method": "network"
+    },
+    {
+      "date": "2026-12-26",
+      "scraped_at": "2026-12-26T13:16:13+00:00",
+      "source": "github-actions",
+      "status": "ok",
+      "currency": "TWD",
+      "min_price": 8600.0,
+      "display_total": "TWD8600",
+      "solution_count": 1,
+      "cheapest": {
+        "price": 8600.0,
+        "currency": "TWD",
+        "display_total": "TWD8600",
+        "carriers": [
+          "MU"
+        ],
+        "carrier_names": [
+          "China Eastern"
+        ],
+        "stops": 0,
+        "duration_minutes": 200,
+        "departure": "2027-03-31T19:10+08:00",
+        "arrival": "2027-03-31T22:30+08:00",
+        "flight_numbers": [
+          "MU828"
+        ]
+      },
+      "top_itineraries": [
+        {
+          "price": 8600.0,
+          "currency": "TWD",
+          "display_total": "TWD8600",
+          "carriers": [
+            "MU"
+          ],
+          "carrier_names": [
+            "China Eastern"
+          ],
+          "stops": 0,
+          "duration_minutes": 200,
+          "departure": "2027-03-31T19:10+08:00",
+          "arrival": "2027-03-31T22:30+08:00",
+          "flight_numbers": [
+            "MU828"
+          ]
+        }
+      ],
+      "capture_method": "network"
     }
   ]
 }

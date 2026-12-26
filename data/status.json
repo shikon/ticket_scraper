@@ -1,6 +1,6 @@
 {
-  "last_run_at": "2026-12-25T17:31:25+00:00",
-  "last_source": "local",
+  "last_run_at": "2026-12-26T13:15:33+00:00",
+  "last_source": "github-actions",
   "summary": {
     "total": 1,
     "ok": 1,
@@ -12,8 +12,8 @@
   "routes": {
     "rmq-tfu-2027-03-31": {
       "status": "ok",
-      "checked_at": "2026-12-25T17:31:25+00:00",
-      "source": "local",
+      "checked_at": "2026-12-26T13:15:33+00:00",
+      "source": "github-actions",
       "min_price": 8600.0,
       "currency": "TWD",
       "display_total": "TWD8600",
